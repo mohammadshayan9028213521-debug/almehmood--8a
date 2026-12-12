@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Al-Mehmood School Akola | Class 8-A AI Face Attendance</title>
+<script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --bg: #070b14;
+    --card: #111827;
+    --card-2: #1e293b;
+    --accent: #38bdf8;
+    --accent-2: #818cf8;
+    --green: #10b981;
+    --whatsapp: #25d366;
+    --red: #ef4444;
+    --gold: #f59e0b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --border: rgba(255,255,255,0.1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+  #splash {
+    position: fixed; inset: 0; z-index: 9999;
+    background: radial-gradient(circle at center, #1e1b4b 0%, #050811 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px;
+    transition: opacity 0.5s ease;
+  }
+  .splash-badge {
+    padding: 6px 16px; border-radius: 999px;
+    background: rgba(56,189,248,0.15); border: 1px solid rgba(56,189,248,0.4);
+    color: var(--accent); font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase;
+  }
+  .splash-title {
+    font-size: clamp(1.8rem, 6vw, 3.2rem); font-weight: 800; margin: 14px 0 8px;
+    background: linear-gradient(135deg, #ffffff, #38bdf8, #818cf8);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .splash-sub { color: var(--muted); font-size: 0.98rem; }
+  .splash-bar { width: 220px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 99px; margin-top: 20px; overflow: hidden; }
+  .splash-progress { height: 100%; width: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); animation: loadBar 1.6s ease-out; }
+  @keyframes loadBar { from { width: 0%; } to { width: 100%; } }
+
+  .btn {
+    border: none; padding: 11px 15px; border-radius: 10px; font-weight: 600;
+    cursor: pointer; transition: 0.15s; font-size: 0.88rem; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #050811; font-weight: 700; }
+  .btn-green { background: var(--green); color: #042f2e; font-weight: 700; }
+  .btn-wa { background: var(--whatsapp); color: #052e16; font-weight: 700; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-gold { background: var(--gold); color: #000; font-weight: 700; }
+  .btn-dark { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-teacher.unlocked { background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; border: none; }
+
+  input, select {
+    background: var(--card-2); border: 1px solid var(--border); color: var(--text);
+    padding: 11px 12px; border-radius: 10px; font-size: 0.9rem; width: 100%;
+  }
+
+  #roleScreen { max-width: 720px; margin: 28px auto; padding: 16px; }
+  .role-card {
+    background: linear-gradient(160deg, #111827, #0f172a);
+    border: 1px solid rgba(56,189,248,0.3); border-radius: 20px; padding: 24px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6); text-align: center;
+  }
+  .role-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 18px; }
+  .role-box {
+    background: var(--card-2); border: 2px solid var(--border); border-radius: 16px; padding: 20px;
+    cursor: pointer; transition: 0.2s; text-align: left;
+  }
+  .role-box:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .role-box h3 { color: var(--accent); margin-bottom: 6px; font-size: 1.15rem; }
+  .role-box p { color: var(--muted); font-size: 0.85rem; line-height: 1.4; }
+
+  #phoneSenderScreen { display: none; max-width: 480px; margin: 20px auto; padding: 16px; }
+  .cam-box {
+    position: relative; width: 100%; max-width: 340px; aspect-ratio: 3/4; margin: 12px auto;
+    background: #000; border-radius: 16px; overflow: hidden; border: 2px solid var(--accent);
+  }
+  .cam-box video, .cam-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+  #smartBoardApp { display: none; }
+  .topbar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    padding: 12px 16px; background: rgba(17,24,39,0.95); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; gap: 8px;
+  }
+  .top-left { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  .container { max-width: 1180px; margin: 0 auto; padding: 18px 14px 80px; }
+
+  .pair-banner {
+    background: linear-gradient(135deg, rgba(56,189,248,0.14), rgba(129,140,248,0.14));
+    border: 1px solid rgba(56,189,248,0.35); border-radius: 16px; padding: 16px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    margin-bottom: 16px;
+  }
+  .code-pill {
+    background: #050811; border: 2px dashed var(--gold); color: var(--gold);
+    font-size: 1.5rem; font-weight: 800; letter-spacing: 4px; padding: 6px 16px; border-radius: 12px;
+  }
+
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media(min-width: 640px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+  .stat-card h2 { font-size: 1.7rem; color: var(--accent); }
+  .stat-card span { color: var(--muted); font-size: 0.82rem; }
+
+  .tabs { display: flex; overflow-x: auto; gap: 7px; padding-bottom: 6px; margin-bottom: 16px; }
+  .tab {
+    background: var(--card); color: var(--muted); border: 1px solid var(--border);
+    padding: 9px 13px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.84rem; white-space: nowrap;
+  }
+  .tab.active { background: var(--accent); color: #050811; border-color: var(--accent); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+  .card h3 { font-size: 1.1rem; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .status-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 9px; margin-top: 12px; }
+  .status-card {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--card-2); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+  }
+  .pill-present { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid #10b981; padding: 4px 9px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+  .pill-absent { background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid #ef4444; padding: 4px 9px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+
+  #secretTeacherPanel {
+    display: none; background: linear-gradient(145deg, #1f172a, #111827);
+    border: 2px solid var(--gold); border-radius: 16px; padding: 18px; margin-bottom: 18px;
+  }
+  #secretTeacherPanel.visible { display: block; }
+  .secret-btn { padding: 6px 10px; border-radius: 7px; font-weight: 700; font-size: 0.76rem; border: none; cursor: pointer; }
+  .secret-btn.p { background: var(--green); color: #042f2e; }
+  .secret-btn.a { background: var(--red); color: #fff; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 0.84rem; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--accent); background: rgba(255,255,255,0.03); }
+  .recess-row td { background: rgba(245, 158, 11, 0.12); color: var(--gold); font-weight: 700; text-align: center; }
+
+  #httpsAlert {
+    display: none; background: rgba(239,68,68,0.15); border: 1px solid var(--red);
+    color: #fca5a5; padding: 12px; border-radius: 12px; font-size: 0.84rem; margin-bottom: 14px; text-align: left;
+  }
+
+  #toastBox { position: fixed; bottom: 16px; right: 16px; z-index: 9998; display: flex; flex-direction: column; gap: 8px; max-width: 320px; }
+  .toast { background: #1e293b; border-left: 4px solid var(--accent); color: #fff; padding: 12px 14px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.6); font-size: 0.85rem; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; align-items: center; justify-content: center; z-index: 500; padding: 16px; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; width: 100%; max-width: 360px; text-align: center; }
+</style>
+</head>
+<body>
+
+<div id="splash">
+  <div class="splash-badge">Science Exhibition AI Prototype</div>
+  <div class="splash-title">🎓 Al-Mehmood School, Akola</div>
+  <div class="splash-sub">Wireless Smart Board + Phone Camera Face Attendance</div>
+  <div class="splash-bar"><div class="splash-progress"></div></div>
+</div>
+
+<div id="roleScreen">
+  <div class="role-card">
+    <h2 style="color:var(--accent); margin-bottom:6px;">🎓 Al-Mehmood School, Akola (Class 8-A)</h2>
+    <p style="color:var(--muted); font-size:0.9rem;">Choose which device you are holding right now:</p>
+
+    <div id="httpsAlert" style="margin-top:14px;">
+      ⚠️ <strong>Important for Camera:</strong> You opened this file locally (<code>file://</code>). Put this file inside a folder and upload that folder to <strong>app.netlify.com/drop</strong> (10 seconds, free) so browsers allow camera access on both devices.
+    </div>
+
+    <div class="role-grid">
+      <div class="role-box" onclick="selectSmartBoardRole()">
+        <h3>🖥️ 1. Smart Board / Laptop Display</h3>
+        <p>Use this on your Smart Board or laptop. Generates a <strong>4-digit pairing code</strong> to receive live video from your phone, or uses this device's own webcam.</p>
+      </div>
+
+      <div class="role-box" onclick="selectPhoneCameraRole()">
+        <h3>📱 2. Phone Wireless Camera</h3>
+        <p>Use this on your smartphone. Enter the Smart Board's <strong>4-digit code</strong> to stream your phone's camera wirelessly to the Smart Board.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="phoneSenderScreen">
+  <div class="role-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="color:var(--accent);">📱 Phone Wireless Camera</h3>
+      <button class="btn btn-dark" onclick="location.reload()">← Back</button>
+    </div>
+    <p style="color:var(--muted); font-size:0.85rem; margin-bottom:12px;">
+      1. Start your phone camera.<br>2. Type the 4-digit code shown on the Smart Board and tap Connect.
+    </p>
+
+    <div class="cam-box">
+      <video id="phonePreviewVideo" autoplay muted playsinline></video>
+    </div>
+
+    <div style="display:flex; gap:8px; justify-content:center; margin-bottom:12px;">
+      <button class="btn btn-primary" onclick="startPhoneCam()">🎥 Start Phone Camera</button>
+      <button class="btn btn-gold" onclick="flipPhoneCam()">🔄 Flip Front/Back</button>
+    </div>
+
+    <div class="form-grid">
+      <input type="text" id="boardCodeInput" maxlength="4" placeholder="Enter 4-Digit Board Code" style="text-align:center; font-size:1.2rem; letter-spacing:4px; font-weight:700;" />
+      <button class="btn btn-green" onclick="connectPhoneToBoard()">📡 Connect & Stream to Board</button>
+    </div>
+    <div id="phoneConnStatus" style="font-size:0.86rem; color:var(--gold); margin-top:8px;">Waiting to start camera...</div>
+  </div>
+</div>
+
+<div id="smartBoardApp">
+  <div class="topbar">
+    <div class="top-left">
+      <button id="teacherModeBtn" class="btn btn-dark btn-teacher" onclick="toggleTeacherModal()">🔒 Teacher Mode</button>
+      <button class="btn btn-wa" onclick="shareWhatsAppReport(todayStr)">📲 WhatsApp Report</button>
+      <button class="btn btn-green" onclick="exportAttendanceCSV()">📥 Excel CSV</button>
+      <button class="btn btn-dark" onclick="location.reload()">🔄 Switch Device</button>
+    </div>
+    <div style="font-size:0.82rem; color:var(--muted);">Class 8-A • Prototype</div>
+  </div>
+
+  <div class="container">
+    <div class="pair-banner">
+      <div>
+        <div style="font-weight:700; color:var(--accent); font-size:0.95rem;">📡 Wireless Phone Camera Pairing</div>
+        <div id="boardPairStatus" style="font-size:0.84rem; color:var(--muted); margin-top:2px;">
+          Open this app on your phone → Select <strong>Phone Wireless Camera</strong> → Enter this code:
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div id="boardCodeDisplay" class="code-pill">----</div>
+        <button class="btn btn-primary" onclick="useLocalBoardWebcam()">💻 Use Local Camera Instead</button>
+      </div>
+    </div>
+
+    <div id="secretTeacherPanel">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3>🔐 Secret Teacher Attendance Editor <span style="background:var(--gold);color:#000;padding:2px 9px;border-radius:99px;font-size:0.72rem;">PIN 1483</span></h3>
+        <button class="btn btn-red" onclick="lockTeacherMode()">Lock</button>
+      </div>
+
+      <div style="background:rgba(37,211,102,0.1); border:1px solid rgba(37,211,102,0.3); padding:10px; border-radius:10px; margin-bottom:12px;">
+        <div style="font-size:0.82rem; color:#4ade80; font-weight:700; margin-bottom:6px;">📲 Default WhatsApp Number & Group Link</div>
+        <div class="form-grid" style="margin-bottom:0;">
+          <input type="tel" id="teacherWaPhoneInput" placeholder="Teacher WhatsApp (e.g. 919028213521)" />
+          <input type="url" id="waGroupLinkInput" placeholder="Optional WhatsApp Group Link" />
+          <button class="btn btn-wa" onclick="saveWhatsAppSettings()">Save WhatsApp Settings</button>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <input type="date" id="secretEditDate" />
+        <button class="btn btn-primary" onclick="loadDateForSecretEdit()">📂 Load Date</button>
+        <button class="btn btn-green" onclick="saveSecretEditedAttendance()">💾 Save & Notify</button>
+        <button class="btn btn-wa" onclick="shareWhatsAppReport(secretActiveDate, secretDraftMap)">📲 Share Report</button>
+      </div>
+      <div id="secretDateBanner" style="font-size:0.85rem; color:var(--gold); margin-bottom:8px;"></div>
+      <div id="secretStudentGrid" class="status-grid"></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card"><h2 id="totalRosterCount">0</h2><span>Prototype Students</span></div>
+      <div class="stat-card"><h2 id="presentCount" style="color:var(--green);">0</h2><span>Present Today</span></div>
+      <div class="stat-card"><h2 id="absentCount" style="color:var(--red);">0</h2><span>Absent Today</span></div>
+      <div class="stat-card"><h2 id="enrolledStatCount" style="color:var(--gold);">0</h2><span>Faces Enrolled</span></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="register" onclick="switchTab('register')">➕ 1. Add Students & Faces</button>
+      <button class="tab" data-tab="facescan" onclick="switchTab('facescan')">📸 2. Live Face Attendance</button>
+      <button class="tab" data-tab="rolllist" onclick="switchTab('rolllist')">📋 Attendance Sheet</button>
+      <button class="tab" data-tab="homework" onclick="switchTab('homework')">✏ Homework + WhatsApp</button>
+      <button class="tab" data-tab="notices" onclick="switchTab('notices')">📢 Notices + WhatsApp</button>
+      <button class="tab" data-tab="timetable" onclick="switchTab('timetable')">⏰ 8-Period Schedule</button>
+    </div>
+
+    <div id="tab-register" class="panel active">
+      <div class="card">
+        <h3>➕ Add Prototype Student & Capture Face</h3>
+        <p style="color:var(--muted); font-size:0.85rem; margin-bottom:12px;">
+          Add as many students as you want for your prototype. Capture their face from the connected phone camera stream or upload a photo.
+        </p>
+
+        <div id="aiEnginePill" style="margin-bottom:10px; font-size:0.85rem; color:var(--accent);">
+          ⏳ Loading AI Face Recognition Engine in background...
+        </div>
+
+        <div class="form-grid">
+          <input type="number" id="newStudentRoll" placeholder="Roll No. (e.g. 1)" min="1" />
+          <input type="text" id="newStudentName" placeholder="Student Name (e.g. Ayaan)" />
+          <input type="tel" id="newStudentPhone" placeholder="Parent Phone (Optional)" />
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+          <button class="btn btn-green" onclick="addStudentFromLiveStream()">📷 Capture Face From Live Video & Add</button>
+          <label class="btn btn-primary" style="cursor:pointer;">
+            🖼 Upload Student Photo & Add
+            <input type="file" accept="image/*" style="display:none;" onchange="addStudentFromPhotoFile(event)" />
+          </label>
+        </div>
+
+        <div class="cam-box">
+          <video id="boardVideo" autoplay muted playsinline></video>
+          <canvas id="boardCanvas"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-facescan" class="panel">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <h3>📸 Live AI Facial Recognition Scanner</h3>
+          <label style="font-size:0.85rem; display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" id="voiceToggle" checked style="width:auto;" />
+            🔊 Voice Announcement
+          </label>
+        </div>
+        <p style="color:var(--muted); font-size:0.85rem; margin-bottom:12px;">
+          Students look at the connected phone camera (or local webcam) to mark themselves <strong>Present</strong> automatically.
+        </p>
+
+        <div class="cam-box">
+          <video id="scanMirrorVideo" autoplay muted playsinline></video>
+          <canvas id="scanMirrorCanvas"></canvas>
+        </div>
+
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
+          <button class="btn btn-green" id="scanToggleBtn" onclick="toggleLiveFaceScan()">▶ Start Auto Face Scan</button>
+        </div>
+
+        <div id="liveScanStatus" style="text-align:center; margin-top:12px; font-weight:600; color:var(--accent); font-size:0.92rem;">
+          Connect your phone camera (or click Use Local Camera) and start scanning!
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-rolllist" class="panel">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <h3>📋 Prototype Attendance Sheet — <span id="todayLabel"></span></h3>
+          <button class="btn btn-wa" onclick="shareWhatsAppReport(todayStr)">📲 Send Absent + HW + Notice on WhatsApp</button>
+        </div>
+        <div id="readOnlyStatusGrid" class="status-grid"></div>
+      </div>
+    </div>
+
+    <div id="tab-homework" class="panel">
+      <div class="card">
+        <h3>✏ Daily Homework (Send to WhatsApp)</h3>
+        <div class="form-grid">
+          <select id="hwSubject">
+            <option>Mathematics</option><option>Science</option><option>English</option>
+            <option>Social Studies</option><option>Urdu / Hindi</option><option>Marathi</option><option>Computer</option>
+          </select>
+          <input type="date" id="hwDate" />
+          <input type="text" id="hwText" placeholder="Write homework details..." />
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="addHomework(false)">💾 Save Homework</button>
+          <button class="btn btn-wa" onclick="addHomework(true)">📲 Save & Send on WhatsApp</button>
+        </div>
+        <div id="homeworkList" style="display:grid; gap:10px; margin-top:14px;"></div>
+      </div>
+    </div>
+
+    <div id="tab-notices" class="panel">
+      <div class="card">
+        <h3>📢 Class Notice Board (Send to WhatsApp)</h3>
+        <div class="form-grid">
+          <input type="text" id="noticeInput" placeholder="Write class notice..." />
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-gold" onclick="postNotice(false)">📌 Post Notice</button>
+          <button class="btn btn-wa" onclick="postNotice(true)">📲 Post & Send on WhatsApp</button>
+        </div>
+        <div id="noticeBoardList" style="display:grid; gap:10px; margin-top:14px;"></div>
+      </div>
+    </div>
+
+    <div id="tab-timetable" class="panel">
+      <div class="card">
+        <h3>⏰ Class 8-A 8-Period Bell Schedule</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Period</th><th>Time</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Period 1</strong></td><td>07:30–08:10</td><td>Maths</td><td>Science</td><td>English</td><td>Maths</td><td>Islamic St.</td><td>Class Test</td></tr>
+              <tr><td><strong>Period 2</strong></td><td>08:10–08:50</td><td>Science</td><td>Maths</td><td>Social St.</td><td>English</td><td>Maths</td><td>Social St.</td></tr>
+              <tr class="recess-row"><td colspan="8">☕ SHORT RECESS (08:50 – 09:05) — After Period 2</td></tr>
+              <tr><td><strong>Period 3</strong></td><td>09:05–09:45</td><td>English</td><td>Marathi</td><td>Science</td><td>Science</td><td>English</td><td>Computer</td></tr>
+              <tr><td><strong>Period 4</strong></td><td>09:45–10:25</td><td>Urdu/Hindi</td><td>English</td><td>Urdu/Hindi</td><td>Marathi</td><td>Science</td><td>G.K.</td></tr>
+              <tr class="recess-row"><td colspan="8">🍱 LONG RECESS (10:25 – 10:55) — After Period 4</td></tr>
+              <tr><td><strong>Period 5</strong></td><td>10:55–11:30</td><td>Social St.</td><td>Computer</td><td>Maths</td><td>Social St.</td><td>Urdu/Hindi</td><td>Activity</td></tr>
+              <tr><td><strong>Period 6</strong></td><td>11:30–12:05</td><td>Marathi</td><td>Urdu/Hindi</td><td>English</td><td>Urdu/Hindi</td><td>Marathi</td><td>Sports</td></tr>
+              <tr><td><strong>Period 7</strong></td><td>12:05–12:40</td><td>Islamic St.</td><td>Social St.</td><td>Islamic St.</td><td>Computer</td><td>Social St.</td><td>Library</td></tr>
+              <tr><td><strong>Period 8</strong></td><td>12:40–01:15</td><td>Computer</td><td>Sports</td><td>Art/Craft</td><td>Sports</td><td>Revision</td><td>Half Day</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="pinModal" class="modal-bg">
+  <div class="modal">
+    <h3 style="margin-bottom:8px;">🔐 Teacher Mode Access</h3>
+    <p style="color:var(--muted); font-size:0.86rem; margin-bottom:14px;">Enter Teacher PIN (1483)</p>
+    <input type="password" id="teacherPinInput" placeholder="PIN" style="text-align:center; margin-bottom:14px;" />
+    <div style="display:flex; gap:10px; justify-content:center;">
+      <button class="btn btn-primary" onclick="verifyTeacherPin()">Unlock</button>
+      <button class="btn btn-dark" onclick="closePinModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastBox"></div>
+
+<script>
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+      const sp = document.getElementById('splash');
+      if (sp) {
+        sp.style.opacity = '0';
+        setTimeout(() => sp.remove(), 500);
+      }
+    }, 1600);
+  });
+
+  const TEACHER_PIN = "1483";
+  let isTeacherMode = false;
+  const todayStr = new Date().toISOString().split('T')[0];
+
+  let appData = JSON.parse(localStorage.getItem('almehmood_wireless_proto_v2')) || {
+    students: [],
+    attendanceByDate: {},
+    defaultWaPhone: "919028213521",
+    waGroupLink: "",
+    homework: [],
+    notices: []
+  };
+
+  if (!appData.attendanceByDate[todayStr]) {
+    appData.attendanceByDate[todayStr] = {};
+  }
+
+  let secretActiveDate = todayStr;
+  let secretDraftMap = { ...appData.attendanceByDate[todayStr] };
+
+  function saveData() {
+    localStorage.setItem('almehmood_wireless_proto_v2', JSON.stringify(appData));
+  }
+
+  if (location.protocol === 'file:') {
+    document.getElementById('httpsAlert').style.display = 'block';
+  }
+
+  function speakVoice(text) {
+    const enabled = document.getElementById('voiceToggle')?.checked ?? true;
+    if (!enabled || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.05;
+    window.speechSynthesis.speak(u);
+  }
+
+  function notify(title, body) {
+    const box = document.getElementById('toastBox');
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<strong>🔔 ${title}</strong><div style="margin-top:3px; color:#cbd5e1;">${body}</div>`;
+    box.appendChild(t);
+    setTimeout(() => t.remove(), 4200);
+  }
+
+  function openWhatsAppWithText(messageText, customPhone = null) {
+    const phone = (customPhone !== null ? customPhone : appData.defaultWaPhone || "").replace(/[^0-9]/g, '');
+    const encoded = encodeURIComponent(messageText);
+    const url = phone
+      ? `https://api.whatsapp.com/send?phone=${phone}&text=${encoded}`
+      : `https://api.whatsapp.com/send?text=${encoded}`;
+    window.open(url, '_blank');
+  }
+
+  function saveWhatsAppSettings() {
+    appData.defaultWaPhone = document.getElementById('teacherWaPhoneInput').value.trim();
+    appData.waGroupLink = document.getElementById('waGroupLinkInput').value.trim();
+    saveData();
+    notify("WhatsApp Saved", "Updated default number & group link.");
+  }
+
+  function shareWhatsAppReport(dateStr, customMap = null) {
+    const dayMap = customMap || appData.attendanceByDate[dateStr] || {};
+    const absentList = appData.students
+      .filter(s => !dayMap[s.id])
+      .map(s => `Roll ${s.roll} (${s.name})`);
+
+    const todayHw = appData.homework.filter(h => h.date === dateStr);
+    const hwText = todayHw.length
+      ? todayHw.map(h => `• *${h.subject}:* ${h.text}`).join('\n')
+      : (appData.homework[0] ? `• *${appData.homework[0].subject}:* ${appData.homework[0].text}` : '• None');
+
+    const noticeText = appData.notices[0]
+      ? `• [${appData.notices[0].date}] ${appData.notices[0].text}`
+      : '• None';
+
+    let msg =
+      `🎓 *Al-Mehmood School, Akola*\n` +
+      `📚 *Class 8-A Report (${dateStr})*\n\n` +
+      `❌ *Absent Students (${absentList.length}/${appData.students.length}):*\n` +
+      `${absentList.length ? absentList.join(', ') : 'None (100% Present!)'}\n\n` +
+      `✏ *Daily Homework:*\n${hwText}\n\n` +
+      `📢 *Class Notice:*\n${noticeText}`;
+
+    if (appData.waGroupLink) msg += `\n\n🔗 *WhatsApp Group:*\n${appData.waGroupLink}`;
+    openWhatsAppWithText(msg);
+  }
+
+  let peerInstance = null;
+  let activeStream = null;
+  let phoneFacing = "environment";
+
+  function selectSmartBoardRole() {
+    document.getElementById('roleScreen').style.display = 'none';
+    document.getElementById('smartBoardApp').style.display = 'block';
+    document.getElementById('hwDate').value = todayStr;
+    renderAll();
+    loadFaceModelsAsync();
+    initSmartBoardReceiver();
+  }
+
+  function selectPhoneCameraRole() {
+    document.getElementById('roleScreen').style.display = 'none';
+    document.getElementById('phoneSenderScreen').style.display = 'block';
+  }
+
+  function initSmartBoardReceiver() {
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    document.getElementById('boardCodeDisplay').textContent = code;
+
+    if (typeof Peer === 'undefined') {
+      document.getElementById('boardPairStatus').textContent = "⚠️ PeerJS offline — use 'Use Local Camera Instead' button.";
+      return;
+    }
+
+    peerInstance = new Peer(`almehmood-board-${code}`);
+    peerInstance.on('open', () => {
+      document.getElementById('boardPairStatus').innerHTML =
+        `Ready! On your phone, choose <strong>Phone Wireless Camera</strong> and enter code <strong>${code}</strong>:`;
+    });
+
+    peerInstance.on('call', (call) => {
+      call.answer();
+      call.on('stream', (remoteStream) => {
+        attachStreamToBoardVideos(remoteStream);
+        document.getElementById('boardPairStatus').innerHTML =
+          `✅ <strong style="color:#34d399;">Smartphone Camera Connected Wirelessly!</strong>`;
+        notify("Phone Connected", "Live camera stream received on Smart Board!");
+      });
+    });
+
+    peerInstance.on('error', () => {
+      document.getElementById('boardPairStatus').textContent =
+        "Cloud pairing busy — tap 'Use Local Camera Instead' or refresh for a new code.";
+    });
+  }
+
+  function attachStreamToBoardVideos(stream) {
+    activeStream = stream;
+    const v1 = document.getElementById('boardVideo');
+    const v2 = document.getElementById('scanMirrorVideo');
+    v1.srcObject = stream;
+    v2.srcObject = stream;
+    v1.play().catch(() => {});
+    v2.play().catch(() => {});
+  }
+
+  async function useLocalBoardWebcam() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      attachStreamToBoardVideos(stream);
+      document.getElementById('boardPairStatus').innerHTML = `✅ <strong style="color:#34d399;">Local Device Camera Active!</strong>`;
+      notify("Camera Ready", "Using this device's built-in camera.");
+    } catch (err) {
+      alert("Camera blocked! Put this file inside a folder and upload it to https://app.netlify.com/drop so Chrome/Safari grants camera permission.");
+    }
+  }
+
+  async function startPhoneCam() {
+    try {
+      if (activeStream) activeStream.getTracks().forEach(t => t.stop());
+      activeStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: phoneFacing },
+        audio: false
+      });
+      const vid = document.getElementById('phonePreviewVideo');
+      vid.srcObject = activeStream;
+      await vid.play();
+      document.getElementById('phoneConnStatus').textContent = "🎥 Phone camera active! Now enter the 4-digit Smart Board code.";
+    } catch (err) {
+      alert("Phone camera blocked! Make sure you opened this page via an https:// link (like Netlify Drop).");
+    }
+  }
+
+  function flipPhoneCam() {
+    phoneFacing = phoneFacing === "environment" ? "user" : "environment";
+    startPhoneCam();
+  }
+
+  function connectPhoneToBoard() {
+    const code = document.getElementById('boardCodeInput').value.trim();
+    if (code.length !== 4) return alert("Enter the 4-digit code displayed on the Smart Board.");
+    if (!activeStream) return alert("Tap 'Start Phone Camera' first!");
+
+    document.getElementById('phoneConnStatus').textContent = "⏳ Connecting to Smart Board...";
+    const phonePeer = new Peer();
+    phonePeer.on('open', () => {
+      const call = phonePeer.call(`almehmood-board-${code}`, activeStream);
+      document.getElementById('phoneConnStatus').innerHTML =
+        `✅ <strong style="color:#34d399;">Streaming Live Video to Smart Board (${code})!</strong> Keep this screen open.`;
+      call.on('error', () => {
+        document.getElementById('phoneConnStatus').textContent = "❌ Connection failed. Check the 4-digit code and try again.";
+      });
+    });
+  }
+
+  let modelsLoaded = false;
+  let scanTimer = null;
+  const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights";
+
+  async function loadFaceModelsAsync() {
+    const pill = document.getElementById('aiEnginePill');
+    try {
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+      ]);
+      modelsLoaded = true;
+      pill.textContent = "✅ AI Face Recognition Ready!";
+      pill.style.color = "#34d399";
+    } catch (e) {
+      pill.textContent = "⚠️ Needs Internet Once to Download Face AI Models";
+      pill.style.color = "#f59e0b";
+    }
+  }
+
+  async function addStudentFromLiveStream() {
+    if (!modelsLoaded) return alert("AI Face Engine is still loading. Wait 3 seconds.");
+    const vid = document.getElementById('boardVideo');
+    if (!vid.srcObject) return alert("Connect your phone camera or click 'Use Local Camera Instead' first!");
+
+    const det = await faceapi
+      .detectSingleFace(vid, new faceapi.TinyFaceDetectorOptions())
+      .withFaceLandmarks(true)
+      .withFaceDescriptor();
+
+    if (!det) return alert("No face detected! Look straight at the camera in good lighting.");
+    createStudentEntry(Array.from(det.descriptor));
+  }
+
+  async function addStudentFromPhotoFile(event) {
+    if (!modelsLoaded) return alert("AI Face Engine is still loading. Wait 3 seconds.");
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const img = await faceapi.bufferToImage(file);
+    const det = await faceapi
+      .detectSingleFace(img, new faceapi.TinyFaceDetectorOptions())
+      .withFaceLandmarks(true)
+      .withFaceDescriptor();
+
+    if (!det) return alert("No clear face found in that photo.");
+    createStudentEntry(Array.from(det.descriptor));
+    event.target.value = '';
+  }
+
+  function createStudentEntry(descriptorArr) {
+    const rollInput = document.getElementById('newStudentRoll').value.trim();
+    const nameInput = document.getElementById('newStudentName').value.trim();
+    const phoneInput = document.getElementById('newStudentPhone').value.trim();
+
+    if (!rollInput || !nameInput) return alert("Please enter both Roll Number and Student Name.");
+
+    const id = "stu_" + Date.now();
+    appData.students.push({
+      id,
+      roll: Number(rollInput),
+      name: nameInput,
+      phone: phoneInput,
+      descriptor: descriptorArr
+    });
+    appData.students.sort((a, b) => a.roll - b.roll);
+
+    document.getElementById('newStudentRoll').value = '';
+    document.getElementById('newStudentName').value = '';
+    document.getElementById('newStudentPhone').value = '';
+    saveData();
+    renderAll();
+    speakVoice(`Roll Number ${rollInput}, ${nameInput}, added`);
+    notify("Student Added", `Roll ${rollInput} • ${nameInput} enrolled!`);
+  }
+
+  function removeStudent(id) {
+    if (!confirm("Remove this prototype student?")) return;
+    appData.students = appData.students.filter(s => s.id !== id);
+    saveData();
+    renderAll();
+  }
+
+  function toggleLiveFaceScan() {
+    const btn = document.getElementById('scanToggleBtn');
+    if (scanTimer) {
+      clearInterval(scanTimer);
+      scanTimer = null;
+      btn.textContent = "▶ Start Auto Face Scan";
+      document.getElementById('liveScanStatus').textContent = "Scanner paused.";
+      return;
+    }
+
+    if (!modelsLoaded) return alert("AI Face Engine is still loading.");
+    const vid = document.getElementById('scanMirrorVideo');
+    if (!vid.srcObject) return alert("Connect your phone camera or click 'Use Local Camera Instead' first!");
+    if (!appData.students.length) return alert("Add at least 1 student in Tab 1 first!");
+
+    const labeled = appData.students.map(s =>
+      new faceapi.LabeledFaceDescriptors(s.id, [new Float32Array(s.descriptor)])
+    );
+    const matcher = new faceapi.FaceMatcher(labeled, 0.52);
+
+    btn.textContent = "⏸ Pause Face Scan";
+    document.getElementById('liveScanStatus').textContent = "🔍 Scanning faces from camera feed...";
+
+    const canvas = document.getElementById('scanMirrorCanvas');
+    scanTimer = setInterval(async () => {
+      if (vid.paused || vid.ended) return;
+      const size = { width: vid.clientWidth, height: vid.clientHeight };
+      faceapi.matchDimensions(canvas, size);
+
+      const dets = await faceapi
+        .detectAllFaces(vid, new faceapi.TinyFaceDetectorOptions())
+        .withFaceLandmarks(true)
+        .withFaceDescriptors();
+
+      const resized = faceapi.resizeResults(dets, size);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      resized.forEach(d => {
+        const match = matcher.findBestMatch(d.descriptor);
+        const box = d.detection.box;
+        if (match.label !== 'unknown') {
+          const stu = appData.students.find(s => s.id === match.label);
+          if (!stu) return;
+          const tag = `Roll ${stu.roll} • ${stu.name} ✓`;
+
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(box.x, box.y, box.width, box.height);
+          ctx.fillStyle = '#10b981';
+          ctx.fillRect(box.x, box.y - 24, box.width, 24);
+          ctx.fillStyle = '#000';
+          ctx.font = 'bold 13px sans-serif';
+          ctx.fillText(tag, box.x + 6, box.y - 7);
+
+          if (!appData.attendanceByDate[todayStr][stu.id]) {
+            appData.attendanceByDate[todayStr][stu.id] = true;
+            saveData();
+            renderAll();
+            document.getElementById('liveScanStatus').textContent = `✅ Present Marked: ${tag}`;
+            speakVoice(`Roll Number ${stu.roll}, ${stu.name}, Present`);
+            notify("Face Verified Present", tag);
+          }
+        } else {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(box.x, box.y, box.width, box.height);
+        }
+      });
+    }, 850);
+  }
+
+  function toggleTeacherModal() {
+    if (isTeacherMode) return lockTeacherMode();
+    document.getElementById('pinModal').classList.add('open');
+    document.getElementById('teacherPinInput').value = '';
+    document.getElementById('teacherPinInput').focus();
+  }
+
+  function closePinModal() {
+    document.getElementById('pinModal').classList.remove('open');
+  }
+
+  function verifyTeacherPin() {
+    if (document.getElementById('teacherPinInput').value.trim() === TEACHER_PIN) {
+      isTeacherMode = true;
+      closePinModal();
+      const btn = document.getElementById('teacherModeBtn');
+      btn.textContent = "🔓 Teacher Active";
+      btn.classList.add('unlocked');
+      document.getElementById('secretTeacherPanel').classList.add('visible');
+      document.getElementById('teacherWaPhoneInput').value = appData.defaultWaPhone || '';
+      document.getElementById('waGroupLinkInput').value = appData.waGroupLink || '';
+      document.getElementById('secretEditDate').value = todayStr;
+      loadDateForSecretEdit();
+      notify("Teacher Mode Unlocked", "Secret Date Editor is now open.");
+    } else {
+      alert("Wrong Teacher PIN!");
+    }
+  }
+
+  function lockTeacherMode() {
+    isTeacherMode = false;
+    const btn = document.getElementById('teacherModeBtn');
+    btn.textContent = "🔒 Teacher Mode";
+    btn.classList.remove('unlocked');
+    document.getElementById('secretTeacherPanel').classList.remove('visible');
+  }
+
+  function loadDateForSecretEdit() {
+    const chosen = document.getElementById('secretEditDate').value;
+    if (!chosen) return alert("Choose a date first.");
+    secretActiveDate = chosen;
+    secretDraftMap = { ...(appData.attendanceByDate[chosen] || {}) };
+
+    document.getElementById('secretDateBanner').textContent = `Editing attendance for ${chosen}:`;
+    document.getElementById('secretStudentGrid').innerHTML = appData.students.length
+      ? appData.students.map(s => {
+          const isP = !!secretDraftMap[s.id];
+          return `<div class="status-card">
+            <div><strong>Roll ${s.roll}</strong><div style="font-size:0.75rem;color:var(--muted);">${s.name}</div></div>
+            <button class="secret-btn ${isP ? 'p' : 'a'}" onclick="toggleSecretStudent('${s.id}')">${isP ? 'Present' : 'Absent'}</button>
+          </div>`;
+        }).join('')
+      : `<div style="color:var(--muted); font-size:0.85rem;">No students added yet. Add students in Tab 1 first.</div>`;
+  }
+
+  function toggleSecretStudent(id) {
+    secretDraftMap[id] = !secretDraftMap[id];
+    loadDateForSecretEdit();
+  }
+
+  function saveSecretEditedAttendance() {
+    appData.attendanceByDate[secretActiveDate] = { ...secretDraftMap };
+    saveData();
+    renderAll();
+    notify(`Saved (${secretActiveDate})`, "Attendance record updated.");
+  }
+
+  function addHomework(sendToWA) {
+    const subject = document.getElementById('hwSubject').value;
+    const date = document.getElementById('hwDate').value || todayStr;
+    const text = document.getElementById('hwText').value.trim();
+    if (!text) return alert("Enter homework details.");
+    appData.homework.unshift({ subject, date, text });
+    document.getElementById('hwText').value = '';
+    saveData();
+    renderHomework();
+    notify("Homework Saved", `${subject} (${date})`);
+    if (sendToWA) sendSingleHomeworkWA(0);
+  }
+
+  function sendSingleHomeworkWA(i) {
+    const h = appData.homework[i];
+    if (!h) return;
+    let msg = `🎓 *Al-Mehmood School, Akola (Class 8-A)*\n✏ *Homework (${h.date})*\n📚 *Subject:* ${h.subject}\n📝 ${h.text}`;
+    if (appData.waGroupLink) msg += `\n\n🔗 *Group:* ${appData.waGroupLink}`;
+    openWhatsAppWithText(msg);
+  }
+
+  function renderHomework() {
+    document.getElementById('homeworkList').innerHTML = appData.homework.map((h, i) => `
+      <div style="background:var(--card-2); padding:12px; border-radius:10px; border-left:4px solid var(--accent); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div><strong>[${h.subject}] • ${h.date}</strong><p style="margin-top:4px; color:#cbd5e1; font-size:0.88rem;">${h.text}</p></div>
+        <button class="btn btn-wa" onclick="sendSingleHomeworkWA(${i})">📲 Send WhatsApp</button>
+      </div>
+    `).join('');
+  }
+
+  function postNotice(sendToWA) {
+    const text = document.getElementById('noticeInput').value.trim();
+    if (!text) return alert("Write a notice first.");
+    appData.notices.unshift({ date: todayStr, text });
+    document.getElementById('noticeInput').value = '';
+    saveData();
+    renderNotices();
+    notify("Notice Posted", text);
+    if (sendToWA) sendSingleNoticeWA(0);
+  }
+
+  function sendSingleNoticeWA(i) {
+    const n = appData.notices[i];
+    if (!n) return;
+    let msg = `🎓 *Al-Mehmood School, Akola (Class 8-A)*\n📢 *Notice (${n.date})*\n\n${n.text}`;
+    if (appData.waGroupLink) msg += `\n\n🔗 *Group:* ${appData.waGroupLink}`;
+    openWhatsAppWithText(msg);
+  }
+
+  function renderNotices() {
+    document.getElementById('noticeBoardList').innerHTML = appData.notices.map((n, i) => `
+      <div style="background:var(--card-2); padding:12px; border-radius:10px; border-left:4px solid var(--gold); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div><strong>📅 ${n.date}</strong><p style="margin-top:4px; font-size:0.88rem;">${n.text}</p></div>
+        <button class="btn btn-wa" onclick="sendSingleNoticeWA(${i})">📲 Send WhatsApp</button>
+      </div>
+    `).join('');
+  }
+
+  function exportAttendanceCSV() {
+    const dates = Object.keys(appData.attendanceByDate).sort();
+    const rows = [["Roll No", "Student Name", "Parent Phone", ...dates].join(",")];
+    appData.students.forEach(s => {
+      const cells = dates.map(d => appData.attendanceByDate[d][s.id] ? "P" : "A");
+      rows.push([s.roll, `"${s.name}"`, `"${s.phone || ''}"`, ...cells].join(","));
+    });
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `Al-Mehmood_Prototype_Attendance_${todayStr}.csv`;
+    a.click();
+  }
+
+  function renderAll() {
+    document.getElementById('todayLabel').textContent = todayStr;
+    const dayMap = appData.attendanceByDate[todayStr] || {};
+    const total = appData.students.length;
+    const present = appData.students.filter(s => dayMap[s.id]).length;
+
+    document.getElementById('totalRosterCount').textContent = total;
+    document.getElementById('presentCount').textContent = present;
+    document.getElementById('absentCount').textContent = total - present;
+    document.getElementById('enrolledStatCount').textContent = total;
+
+    document.getElementById('readOnlyStatusGrid').innerHTML = total
+      ? appData.students.map(s => {
+          const isP = !!dayMap[s.id];
+          return `<div class="status-card">
+            <div>
+              <strong>Roll ${s.roll} • ${s.name}</strong>
+              <div style="font-size:0.74rem;color:var(--muted);">
+                <button onclick="removeStudent('${s.id}')" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:0.74rem;">Remove</button>
+              </div>
+            </div>
+            <span class="${isP ? 'pill-present' : 'pill-absent'}">${isP ? 'PRESENT' : 'ABSENT'}</span>
+          </div>`;
+        }).join('')
+      : `<div style="color:var(--muted); font-size:0.88rem;">No students added yet. Go to <strong>1. Add Students & Faces</strong> to add your demo students.</div>`;
+
+    renderHomework();
+    renderNotices();
+  }
+
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tabName}`));
+  }
+</script>
+</body>
+</html>
